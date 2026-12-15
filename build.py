@@ -28,6 +28,7 @@ for mode in ('off', 'on'):
         }},
         {'step': 'writeFile', 'path': '/tmp/gutenberg.zip', 'data': {'resource': 'url', 'url': artifact}},
         {'step': 'runPHP', 'code': Path('install.php').read_text()},
+        {'step': 'mkdir', 'path': '/wordpress/wp-admin/js'},
         {'step': 'mkdir', 'path': '/wordpress/wp-content/mu-plugins'},
     ]
     blueprint = {
