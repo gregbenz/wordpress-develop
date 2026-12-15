@@ -5,7 +5,7 @@ import zipfile
 from pathlib import Path
 
 core = Path(sys.argv[1]) / 'src'
-artifact = 'https://playground.wordpress.net/plugin-proxy.php?org=WordPress&repo=gutenberg&workflow=Build%20Gutenberg%20Plugin%20Zip&artifact=gutenberg.zip&pr=82362'
+cdn = 'https://cdn.jsdelivr.net/npm/wasm-vips@0.0.20/lib/'
 files = {
     'wp-admin/js/media-upload-pipeline.js': core / 'js/_enqueues/admin/media-upload-pipeline.js',
     'wp-admin/js/image-edit.js': core / 'js/_enqueues/lib/image-edit.js',
@@ -26,11 +26,18 @@ for mode in ('off', 'on'):
         {'step': 'defineWpConfigConsts', 'consts': {
             'SCRIPT_DEBUG': True, 'IMAGE_EDIT_OVERWRITE': mode == 'on', 'DISABLE_WP_CRON': True,
         }},
-        {'step': 'writeFile', 'path': '/tmp/gutenberg.zip', 'data': {'resource': 'url', 'url': artifact}},
+    ]
+    for name in ['vips.wasm', 'vips-heif.wasm']:
+        steps.append({'step': 'writeFile', 'path': '/tmp/' + name,
+                      'data': {'resource': 'url', 'url': cdn + name}})
+    for name in ['worker.js.in', 'upload-media.js']:
+        steps.append({'step': 'writeFile', 'path': '/tmp/' + name,
+                      'data': {'resource': 'bundled', 'path': 'assets/' + name}})
+    steps.extend([
         {'step': 'runPHP', 'code': Path('install.php').read_text()},
         {'step': 'mkdir', 'path': '/wordpress/wp-admin/js'},
         {'step': 'mkdir', 'path': '/wordpress/wp-content/mu-plugins'},
-    ]
+    ])
     blueprint = {
         'preferredVersions': {'php': '8.3', 'wp': '7.2'},
         'landingPage': '/wp-admin/upload.php?page=review-67044',
@@ -41,6 +48,12 @@ for mode in ('off', 'on'):
         def put(name, data):
             z.writestr(zipfile.ZipInfo(name), data, compress_type=zipfile.ZIP_DEFLATED)
         put('license.txt', Path('license.txt').read_bytes())
+        for name in ['README.md', 'build.py', 'extract.py', 'install.php']:
+            put(name, Path(name).read_bytes())
+        for folder in ['licenses', 'assets']:
+            for item in sorted(Path(folder).iterdir()):
+                if item.is_file() and not item.name.startswith('.'):
+                    put(item.as_posix(), item.read_bytes())
         for dest, source in files.items():
             key = 'files/' + source.name
             put(key, source.read_bytes())
